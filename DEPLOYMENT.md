@@ -2,16 +2,19 @@
 
 Il portfolio viene eseguito come server Next.js standalone in un container Node.js.
 Il contatto continua a usare Resend; non richiede servizi Vercel o database.
+La build multi-stage è inclusa in `docker-compose.yaml` tramite
+`build.dockerfile_inline`: non serve un Dockerfile separato.
+È richiesto Docker Compose 2.17 o successivo.
 
 ## Configurazione
 
 1. Pubblica queste modifiche nel repository GitHub e crea un'applicazione Coolify
    collegata al repository e al branch da distribuire.
-2. Seleziona il build pack **Dockerfile**, Base Directory `/`, Dockerfile
-   Location `/Dockerfile`, porta esposta **3000**. Il contesto deve essere la
+2. Seleziona il build pack **Docker Compose**, Base Directory `/`, Compose
+   Location `/docker-compose.yaml`. Il contesto deve essere la
    radice del monorepo, non `apps/web`.
 3. Inserisci il dominio `https://mattiavalerio.dev` e anche
-   `https://www.mattiavalerio.dev`, entrambi diretti alla porta interna 3000.
+   `https://www.mattiavalerio.dev` sul servizio **web**, entrambi diretti alla porta interna 3000.
    Next.js reindirizza permanentemente www al dominio principale.
 4. Aggiungi le variabili seguenti come variabili **runtime**, senza renderle
    disponibili al build e senza inserirle nel repository:
@@ -45,9 +48,11 @@ Il contatto continua a usare Resend; non richiede servizi Vercel o database.
 ## Verifica Docker locale
 
 ```sh
-docker build -t portfolio .
-docker run --rm -p 3000:3000 --env-file /percorso/sicuro/portfolio.env portfolio
+docker compose --env-file /percorso/sicuro/portfolio.env build
+docker compose --env-file /percorso/sicuro/portfolio.env run --rm -p 127.0.0.1:3000:3000 web
 ```
 
 Apri `http://localhost:3000` e `http://localhost:3000/api/health`.
 Il file delle variabili deve rimanere fuori dal repository.
+Su Coolify usa il deploy Compose normale: il proxy accede alla porta 3000
+tramite `expose`, senza pubblicarla direttamente sull'host.
