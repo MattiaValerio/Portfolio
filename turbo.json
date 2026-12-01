@@ -1,6 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "globalEnv": [
+    "NODE_ENV",
     "RESEND_API_KEY",
     "RESEND_FROM_EMAIL",
     "RESEND_TO_EMAIL"
