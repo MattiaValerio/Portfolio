@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/.next
+**/.turbo
+**/.vercel
+**/.env*
+**/coverage
+**/*.log
+.vscode
+.claude
+docs

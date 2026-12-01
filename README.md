@@ -1,5 +1,8 @@
 # 🎨 Mattia Valerio - Portfolio
 
+Per il deploy sul VPS con Coolify e il passaggio da Vercel, consulta
+[DEPLOYMENT.md](./DEPLOYMENT.md).
+
 [![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=next.js)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![TailwindCSS](https://img.shields.io/badge/TailwindCSS-4-38bdf8?logo=tailwind-css)](https://tailwindcss.com/)
