@@ -16,7 +16,7 @@ export default function robots(): MetadataRoute.Robots {
       { userAgent: "Google-Extended", allow: "/" },
       { userAgent: "Applebot-Extended", allow: "/" },
       // Allow all other bots
-      { userAgent: "*", allow: "/" },
+      { userAgent: "*", allow: "/", disallow: ["/mensa", "/api/mensa"] },
     ],
     sitemap: "https://mattiavalerio.dev/sitemap.xml",
     host: "https://mattiavalerio.dev",

@@ -41,3 +41,7 @@ npm-debug.log*
 docs/*
 !docs/agents/
 !docs/adr/
+# mensa local database
+apps/web/data/
+mensa-qr.pdf
+mensa-qr.svg
