@@ -104,3 +104,65 @@ describe("ordinata state", () => {
     expect(store.markArrived("caffe", t0)).toBe(false);
   });
 });
+
+describe("invii (batch)", () => {
+  it("createMany groups new segnalazioni under one invio", () => {
+    const r = store.createMany(["caffe", "the"], "mattia", t0);
+    expect(r.creati.map((c) => c.articoloId)).toEqual(["caffe", "the"]);
+    expect(r.invioId).not.toBeNull();
+    const voci = store.listByInvio(r.invioId!, t0);
+    expect(voci.map((v) => v.articoloId)).toEqual(["caffe", "the"]);
+    expect(voci.every((v) => v.stato === "aperta")).toBe(true);
+  });
+
+  it("createMany skips articoli that are already blocked", () => {
+    store.create("caffe", "paolo", t0);
+    const r = store.createMany(["caffe", "the"], "mattia", t0 + 1000);
+    expect(r.saltati.map((s) => s.articoloId)).toEqual(["caffe"]);
+    expect(r.saltati[0]!.collegaId).toBe("paolo");
+    expect(r.creati.map((c) => c.articoloId)).toEqual(["the"]);
+  });
+
+  it("createMany with nothing new returns no invio", () => {
+    store.create("caffe", "paolo", t0);
+    const r = store.createMany(["caffe"], "mattia", t0 + 1000);
+    expect(r.invioId).toBeNull();
+    expect(r.creati).toEqual([]);
+  });
+
+  it("markOrderedMany orders only the chosen voci of that invio", () => {
+    const r = store.createMany(["caffe", "the", "latte"], "mattia", t0);
+    const [a, , c] = r.creati;
+    expect(store.markOrderedMany([a!.id, c!.id], r.invioId!, t0 + 1000)).toBe(
+      2,
+    );
+    const stati = store
+      .listByInvio(r.invioId!, t0 + 2000)
+      .map((v) => `${v.articoloId}:${v.stato}`);
+    expect(stati).toEqual(["caffe:ordinata", "the:aperta", "latte:ordinata"]);
+  });
+
+  it("markOrderedMany ignores ids from another invio", () => {
+    const x = store.createMany(["caffe"], "mattia", t0);
+    const y = store.createMany(["the"], "paolo", t0);
+    expect(store.markOrderedMany([y.creati[0]!.id], x.invioId!, t0 + 1)).toBe(
+      0,
+    );
+  });
+
+  it("listByInvio reports chiusa and scaduta voci", () => {
+    const r = store.createMany(["caffe", "the"], "mattia", t0);
+    store.markOrderedMany([r.creati[0]!.id], r.invioId!, t0 + 1000);
+    store.markArrived("caffe", t0 + 2000);
+    const stati = store
+      .listByInvio(r.invioId!, t0 + 8 * DAY)
+      .map((v) => `${v.articoloId}:${v.stato}`);
+    expect(stati).toEqual(["caffe:chiusa", "the:scaduta"]);
+  });
+
+  it("removeMany deletes a whole batch", () => {
+    const r = store.createMany(["caffe", "the"], "mattia", t0);
+    store.removeMany(r.creati.map((c) => c.id));
+    expect(store.listOpen(t0)).toHaveLength(0);
+  });
+});

@@ -16,6 +16,9 @@ _Avoid_: Prodotto, item
 La comunicazione di un **Collega** che un **Articolo** manca, inviata ad **Acquisti**.
 _Avoid_: Richiesta, ticket, report
 
+**Invio**:
+L'insieme delle **Segnalazioni** che un **Collega** manda in un solo gesto; **Acquisti** lo riceve come una sola mail con l'elenco degli **Articoli**.
+
 **Aperta**:
 Stato di una **Segnalazione** inviata e non ancora ordinata; scade da sola se **Acquisti** non la prende in carico.
 

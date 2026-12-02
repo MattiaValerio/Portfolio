@@ -19,6 +19,7 @@ import {
   SprayCan,
   Trash2,
   Utensils,
+  X,
   type LucideIcon,
 } from "lucide-react";
 
@@ -128,7 +129,18 @@ function Avatar({ nome, id }: Named & { nome: string }) {
   );
 }
 
-type Esito = { nome: string; status: string }[];
+type Esito = {
+  /** Messaggio d'errore se l'invio è fallito per intero. */
+  errore: string | null;
+  voci: { nome: string; status: "created" | "already-open" }[];
+};
+
+const ERRORI: Record<string, string> = {
+  "rate-limited":
+    "Hai inviato troppi articoli in poco tempo. Riprova tra un po'.",
+  "mail-failed": "L'invio non è riuscito. Non è stato salvato nulla: riprova.",
+  "no-collega": "Scegli di nuovo il tuo nome.",
+};
 
 export function MensaClient({
   colleghi,
@@ -185,40 +197,59 @@ export function MensaClient({
 
   async function invia() {
     setInvio(true);
-    const risultati: Esito = [];
-    const nuove: Aperta[] = [];
     const nomeCollega = colleghi.find((c) => c.id === collega)?.nome ?? "Tu";
-    for (const id of scelti) {
-      const nome = articoli.find((a) => a.id === id)?.nome ?? id;
-      try {
-        const res = await fetch("/api/mensa/segnala", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ articoloId: id }),
-        });
-        const data = (await res.json().catch(() => ({}))) as {
-          status?: string;
-        };
-        const status = data.status ?? "error";
-        risultati.push({ nome, status });
-        if (status === "created" || status === "already-open") {
-          nuove.push({
+    const nomeDi = (id: string) =>
+      articoli.find((a) => a.id === id)?.nome ?? id;
+    try {
+      const res = await fetch("/api/mensa/segnala", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ articoliIds: scelti }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        status?: string;
+        creati?: string[];
+        saltati?: string[];
+      };
+      const creati = data.creati ?? [];
+      const saltati = data.saltati ?? [];
+      if (data.status === "created" || data.status === "already-open") {
+        setAperte((a) => [
+          ...a,
+          ...creati.map((id) => ({
             articoloId: id,
             da: nomeCollega,
             apertaIl: Date.now(),
-            stato: "aperta",
+            stato: "aperta" as const,
             ordinataIl: null,
-          });
-        }
-        if (status === "rate-limited") break;
-      } catch {
-        risultati.push({ nome, status: "error" });
+          })),
+        ]);
+        setEsito({
+          errore: null,
+          voci: [
+            ...creati.map((id) => ({
+              nome: nomeDi(id),
+              status: "created" as const,
+            })),
+            ...saltati.map((id) => ({
+              nome: nomeDi(id),
+              status: "already-open" as const,
+            })),
+          ],
+        });
+        setScelti([]);
+      } else {
+        setEsito({
+          errore:
+            ERRORI[data.status ?? ""] ?? "Qualcosa è andato storto. Riprova.",
+          voci: [],
+        });
       }
+    } catch {
+      setEsito({ errore: "Connessione assente. Riprova.", voci: [] });
+    } finally {
+      setInvio(false);
     }
-    setAperte((a) => [...a, ...nuove]);
-    setScelti([]);
-    setEsito(risultati);
-    setInvio(false);
   }
 
   /* ---------- Chi sei? ---------- */
@@ -251,45 +282,66 @@ export function MensaClient({
 
   /* ---------- Esito ---------- */
   if (esito) {
-    const ok = esito.filter((e) => e.status === "created").length;
+    const ok =
+      esito.errore === null && esito.voci.some((v) => v.status === "created");
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
-        <span className="flex size-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
-          <Check className="size-8" />
+        <span
+          className={cn(
+            "flex size-16 items-center justify-center rounded-full",
+            esito.errore
+              ? "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300"
+              : "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
+          )}
+        >
+          {esito.errore ? (
+            <X className="size-8" />
+          ) : (
+            <Check className="size-8" />
+          )}
         </span>
         <div>
           <h1 className="text-2xl font-bold">
-            {ok > 0 ? "Grazie, fatto!" : "Nessun nuovo invio"}
+            {esito.errore
+              ? "Non è partito nulla"
+              : ok
+                ? "Grazie, fatto!"
+                : "Era già stato segnalato"}
           </h1>
           <p className="mt-1 text-muted-foreground">
-            {ok > 0
-              ? "Gli Acquisti sono stati avvisati."
-              : "Controlla i dettagli qui sotto."}
+            {esito.errore ??
+              (ok
+                ? "Gli Acquisti hanno ricevuto una mail con l'elenco."
+                : "Gli Acquisti lo sanno già: non serve rifarlo.")}
           </p>
         </div>
-        <ul className="w-full divide-y overflow-hidden rounded-2xl bg-card text-left ring-1 ring-border">
-          {esito.map((e) => (
-            <li
-              key={e.nome}
-              className="flex items-center justify-between px-4 py-3"
-            >
-              <span className="font-medium">{e.nome}</span>
-              <span className="text-sm text-muted-foreground">
-                {{
-                  created: "Segnalato",
-                  "already-open": "Già segnalato",
-                  "rate-limited": "Troppe richieste",
-                  "mail-failed": "Invio non riuscito",
-                }[e.status] ?? "Errore"}
-              </span>
-            </li>
-          ))}
-        </ul>
+        {esito.voci.length > 0 && (
+          <ul className="w-full divide-y overflow-hidden rounded-2xl bg-card text-left ring-1 ring-border">
+            {esito.voci.map((v) => (
+              <li
+                key={v.nome}
+                className="flex items-center justify-between gap-3 px-4 py-3"
+              >
+                <span className="font-medium">{v.nome}</span>
+                <span
+                  className={cn(
+                    "shrink-0 text-sm",
+                    v.status === "created"
+                      ? "font-medium text-emerald-600 dark:text-emerald-400"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  {v.status === "created" ? "Segnalato" : "Già segnalato"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
         <button
           onClick={() => setEsito(null)}
           className="h-12 w-full rounded-xl bg-primary font-semibold text-primary-foreground active:opacity-90"
         >
-          Torna all&apos;elenco
+          {esito.errore ? "Torna all'elenco" : "Fatto"}
         </button>
       </div>
     );

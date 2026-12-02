@@ -22,12 +22,18 @@ export async function POST(req: Request) {
   }
 
   const body = (await req.json().catch(() => null)) as {
-    articoloId?: string;
+    articoliIds?: unknown;
   } | null;
+  const articoliIds = Array.isArray(body?.articoliIds)
+    ? body.articoliIds.filter((x): x is string => typeof x === "string")
+    : [];
+  if (articoliIds.length === 0 || articoliIds.length > 30) {
+    return NextResponse.json({ status: "invalid" }, { status: 400 });
+  }
 
   const result = await segnala(
     { store: getStore(), sendMail: sendSegnalazioneMail },
-    { articoloId: String(body?.articoloId ?? ""), collegaId },
+    { articoliIds, collegaId },
   );
 
   const status =
@@ -40,5 +46,11 @@ export async function POST(req: Request) {
           : result.status === "invalid"
             ? 400
             : 500;
-  return NextResponse.json({ status: result.status }, { status });
+  const dettagli =
+    result.status === "created"
+      ? { creati: result.creati, saltati: result.saltati }
+      : result.status === "already-open"
+        ? { creati: [], saltati: result.saltati }
+        : {};
+  return NextResponse.json({ status: result.status, ...dettagli }, { status });
 }
